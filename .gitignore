@@ -1,0 +1,7 @@
+ncs2_venv/
+venv/
+__pycache__/
+*.pyc
+openvino_2022.3.2_arm64.tgz
+models/squeezenet1.1/FP16/
+.claude/

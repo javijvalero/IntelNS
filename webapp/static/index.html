@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NCS2 Vision Demo</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #1a1d27;
+      --card: #222533;
+      --text: #e4e4e7;
+      --muted: #9ca3af;
+      --accent: #06b6d4;
+      --accent2: #8b5cf6;
+      --green: #22c55e;
+      --red: #ef4444;
+      --border: #2e3247;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .header {
+      background: linear-gradient(135deg, #1e2235 0%, #161927 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header .chip {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .chip.online { background: rgba(34,197,94,0.15); color: var(--green); }
+    .chip.offline { background: rgba(239,68,68,0.15); color: var(--red); }
+
+    /* Layout */
+    .main {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 0;
+      height: calc(100vh - 60px);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .section { margin-bottom: 20px; }
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    select, input {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    select:focus, input:focus { border-color: var(--accent); }
+    select option { background: var(--card); }
+
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      margin-bottom: 8px;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn-start {
+      background: linear-gradient(135deg, var(--accent), #0891b2);
+      color: white;
+    }
+    .btn-stop { background: var(--red); color: white; }
+    .btn-bench { background: var(--card); color: var(--accent); border: 1px solid var(--border); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Video area */
+    .video-area {
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      position: relative;
+    }
+    .video-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .video-container img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .placeholder {
+      color: var(--muted);
+      text-align: center;
+      font-size: 16px;
+    }
+    .placeholder .icon { font-size: 48px; margin-bottom: 12px; display: block; }
+
+    /* Benchmark modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      min-width: 400px;
+      max-width: 600px;
+    }
+    .modal h2 {
+      font-size: 18px;
+      margin-bottom: 16px;
+      color: var(--accent);
+    }
+    .bench-results {
+      background: var(--card);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .bench-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .bench-row:last-child { border-bottom: none; }
+    .bench-row .val { font-weight: 600; color: var(--accent); }
+    .btn-close {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      margin-top: 16px;
+    }
+
+    /* Log */
+    .log-bar {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 8px 16px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: 'Courier New', monospace;
+      max-height: 28px;
+      overflow: hidden;
+    }
+
+    @media (max-width: 768px) {
+      .main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      .sidebar { max-height: 50vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Intel NCS2 Vision Demo</h1>
+    <span class="chip" id="statusChip">--</span>
+    <span style="flex:1"></span>
+    <span style="font-size:12px;color:var(--muted)">Movidius Myriad X VPU | Raspberry Pi 4</span>
+  </div>
+
+  <div class="main">
+    <div class="sidebar">
+
+      <!-- Camera selection -->
+      <div class="section">
+        <div class="section-title">Camara</div>
+        <select id="cameraSelect">
+          <option value="">Cargando...</option>
+        </select>
+      </div>
+
+      <!-- Model selection -->
+      <div class="section">
+        <div class="section-title">Modelo</div>
+        <select id="modelSelect">
+          <option value="">Cargando...</option>
+        </select>
+      </div>
+
+      <!-- Device -->
+      <div class="section">
+        <div class="section-title">Dispositivo</div>
+        <select id="deviceSelect">
+          <option value="MYRIAD">NCS2 (MYRIAD)</option>
+          <option value="CPU">CPU</option>
+        </select>
+      </div>
+
+      <!-- Controls -->
+      <div class="section">
+        <button class="btn btn-start" id="btnStart" onclick="startPipeline()">
+          Iniciar
+        </button>
+        <button class="btn btn-stop" id="btnStop" onclick="stopPipeline()" disabled>
+          Detener
+        </button>
+        <button class="btn btn-bench" id="btnBench" onclick="runBenchmark()">
+          Benchmark
+        </button>
+      </div>
+
+      <!-- Stats -->
+      <div class="section">
+        <div class="section-title">Rendimiento</div>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-value" id="statFps">--</div>
+            <div class="stat-label">FPS</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="statInfer">--</div>
+            <div class="stat-label">Inferencia (ms)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Model info -->
+      <div class="section" id="modelInfoSection" style="display:none">
+        <div class="section-title">Info del modelo</div>
+        <div style="background:var(--card);border-radius:8px;padding:12px;font-size:13px;color:var(--muted);line-height:1.8" id="modelInfo">
+        </div>
+      </div>
+    </div>
+
+    <div class="video-area">
+      <div class="video-container" id="videoContainer">
+        <div class="placeholder" id="placeholder">
+          <span class="icon">&#9655;</span>
+          Selecciona una camara y modelo, luego pulsa Iniciar
+        </div>
+        <img id="videoFeed" style="display:none" />
+      </div>
+      <div class="log-bar" id="logBar">Listo</div>
+    </div>
+  </div>
+
+  <!-- Benchmark Modal -->
+  <div class="modal-overlay" id="benchModal">
+    <div class="modal">
+      <h2>Benchmark</h2>
+      <div class="bench-results" id="benchResults">
+        Ejecutando...
+      </div>
+      <button class="btn btn-close" onclick="closeBenchmark()">Cerrar</button>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    let pollTimer = null;
+    let isRunning = false;
+
+    // ── Init ──
+    async function init() {
+      await Promise.all([loadCameras(), loadModels()]);
+      pollStatus();
+    }
+
+    async function loadCameras() {
+      try {
+        const res = await fetch('/api/cameras');
+        const cams = await res.json();
+        const sel = $('cameraSelect');
+        sel.innerHTML = '';
+        if (cams.length === 0) {
+          sel.innerHTML = '<option value="">No se encontraron camaras</option>';
+          return;
+        }
+        cams.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.path;
+          opt.textContent = `[${c.type}] ${c.name} (${c.path})`;
+          sel.appendChild(opt);
+        });
+      } catch (e) {
+        log('Error cargando camaras: ' + e.message);
+      }
+    }
+
+    async function loadModels() {
+      try {
+        const res = await fetch('/api/models');
+        const models = await res.json();
+        const sel = $('modelSelect');
+        sel.innerHTML = '';
+        models.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.name;
+          sel.appendChild(opt);
+        });
+      } catch (e) {
+        log('Error cargando modelos: ' + e.message);
+      }
+    }
+
+    // ── Pipeline control ──
+    async function startPipeline() {
+      const camera = $('cameraSelect').value;
+      const model = $('modelSelect').value;
+      const device = $('deviceSelect').value;
+
+      if (!camera) { log('Selecciona una camara'); return; }
+      if (!model) { log('Selecciona un modelo'); return; }
+
+      $('btnStart').disabled = true;
+      log(`Iniciando: ${model} en ${device} con ${camera}...`);
+
+      try {
+        const res = await fetch(`/api/pipeline/start?camera=${encodeURIComponent(camera)}&model=${model}&device=${device}`, { method: 'POST' });
+        const data = await res.json();
+        if (data.error) {
+          log('Error: ' + data.error);
+          $('btnStart').disabled = false;
+          return;
+        }
+        isRunning = true;
+        updateUI();
+        // Start MJPEG stream
+        setTimeout(() => {
+          $('videoFeed').src = '/api/stream?' + Date.now();
+          $('videoFeed').style.display = 'block';
+          $('placeholder').style.display = 'none';
+        }, 500);
+        log('Pipeline iniciado');
+        startPolling();
+      } catch (e) {
+        log('Error: ' + e.message);
+        $('btnStart').disabled = false;
+      }
+    }
+
+    async function stopPipeline() {
+      log('Deteniendo pipeline...');
+      try {
+        await fetch('/api/pipeline/stop', { method: 'POST' });
+      } catch (e) {}
+      isRunning = false;
+      $('videoFeed').src = '';
+      $('videoFeed').style.display = 'none';
+      $('placeholder').style.display = '';
+      updateUI();
+      stopPolling();
+      $('statFps').textContent = '--';
+      $('statInfer').textContent = '--';
+      log('Pipeline detenido');
+    }
+
+    function updateUI() {
+      $('btnStart').disabled = isRunning;
+      $('btnStop').disabled = !isRunning;
+      $('statusChip').textContent = isRunning ? 'EN VIVO' : 'DETENIDO';
+      $('statusChip').className = 'chip ' + (isRunning ? 'online' : 'offline');
+    }
+
+    // ── Status polling ──
+    function startPolling() {
+      stopPolling();
+      pollTimer = setInterval(pollStatus, 1000);
+    }
+
+    function stopPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    async function pollStatus() {
+      try {
+        const res = await fetch('/api/pipeline/status');
+        const s = await res.json();
+        if (s.running) {
+          $('statFps').textContent = s.fps.toFixed(1);
+          $('statInfer').textContent = s.infer_ms.toFixed(0);
+          if (!isRunning) {
+            isRunning = true;
+            $('videoFeed').src = '/api/stream?' + Date.now();
+            $('videoFeed').style.display = 'block';
+            $('placeholder').style.display = 'none';
+            startPolling();
+          }
+        } else if (isRunning) {
+          isRunning = false;
+          $('videoFeed').src = '';
+          $('videoFeed').style.display = 'none';
+          $('placeholder').style.display = '';
+        }
+        updateUI();
+      } catch (e) {}
+    }
+
+    // ── Benchmark ──
+    async function runBenchmark() {
+      const model = $('modelSelect').value;
+      const device = $('deviceSelect').value;
+      if (!model) { log('Selecciona un modelo'); return; }
+
+      $('benchModal').classList.add('active');
+      $('benchResults').innerHTML = '<div style="text-align:center;padding:20px;color:var(--muted)">Ejecutando benchmark...</div>';
+
+      // Run both devices if possible
+      const results = [];
+      for (const dev of [device, device === 'MYRIAD' ? 'CPU' : 'MYRIAD']) {
+        try {
+          const res = await fetch(`/api/benchmark?model=${model}&device=${dev}&iterations=30`);
+          const data = await res.json();
+          if (!data.error) results.push(data);
+        } catch (e) {}
+      }
+
+      if (results.length === 0) {
+        $('benchResults').innerHTML = '<div style="color:var(--red)">Error ejecutando benchmark</div>';
+        return;
+      }
+
+      let html = '';
+      results.forEach(r => {
+        html += `<div style="margin-bottom:12px">
+          <div style="font-weight:600;margin-bottom:8px;color:${r.device === 'MYRIAD' ? 'var(--accent)' : 'var(--accent2)'}">${r.device} - ${r.model}</div>
+          <div class="bench-row"><span>Media</span><span class="val">${r.mean_ms} ms</span></div>
+          <div class="bench-row"><span>Min</span><span class="val">${r.min_ms} ms</span></div>
+          <div class="bench-row"><span>Max</span><span class="val">${r.max_ms} ms</span></div>
+          <div class="bench-row"><span>Std</span><span class="val">${r.std_ms} ms</span></div>
+          <div class="bench-row"><span>FPS</span><span class="val">${r.fps}</span></div>
+        </div>`;
+      });
+
+      if (results.length === 2) {
+        const speedup = (results[1].mean_ms / results[0].mean_ms).toFixed(1);
+        const faster = results[0].device;
+        html += `<div style="text-align:center;padding:8px;background:rgba(6,182,212,0.1);border-radius:8px;margin-top:8px;color:var(--accent);font-weight:600">
+          ${faster} es ${speedup}x mas rapido
+        </div>`;
+      }
+
+      $('benchResults').innerHTML = html;
+    }
+
+    function closeBenchmark() {
+      $('benchModal').classList.remove('active');
+    }
+
+    // ── Log ──
+    function log(msg) {
+      $('logBar').textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    }
+
+    // ── Model info ──
+    $('modelSelect').addEventListener('change', () => {
+      const model = $('modelSelect').value;
+      const info = {
+        classify: 'SqueezeNet 1.1 | 1000 clases ImageNet | Input: 224x224 | ~12ms NCS2',
+        yolo: 'YOLOv8 Nano | 80 clases COCO | Input: 640x640 | ~158ms NCS2',
+        face: 'Ultra-Light Face | Deteccion de caras | Input: 320x240 | ~23ms NCS2',
+        pose: 'MoveNet Lightning | 17 keypoints | Input: 192x192 | ~35ms NCS2',
+      };
+      if (info[model]) {
+        $('modelInfo').textContent = info[model];
+        $('modelInfoSection').style.display = '';
+      } else {
+        $('modelInfoSection').style.display = 'none';
+      }
+    });
+
+    // ── Start ──
+    init();
+    updateUI();
+  </script>
+</body>
+</html>
